@@ -1,0 +1,9 @@
+Database 
+
+tables :
+
+users: telegramId / usageCount
+
+sessions : userId / active
+
+userId: content / role / userId /sessionId

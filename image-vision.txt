@@ -1,0 +1,61 @@
+export default {
+    async fetch(request, env) {
+        const API_KEY = env.API_KEY;
+        const url = new URL(request.url);
+        const auth = request.headers.get("Authorization");
+  
+        // 🔐 Simple API key check
+        if (auth !== `Bearer ${API_KEY}`) {
+            return json({ error: "Unauthorized" }, 401);
+        }
+  
+        // 🚫 Only allow POST requests to /
+        if (request.method !== "POST" || url.pathname !== "/") {
+            return json({ error: "Not allowed" }, 405);
+        }
+  
+        try {
+            const { prompt, image: imageUrl } = await request.json();  // Expect 'image' as URL
+  
+            if (!imageUrl) return json({ error: "Image URL is required" }, 400);
+  
+            // Fetch the image data from URL and convert to Uint8Array (required for Llava)
+            const res = await fetch(imageUrl);
+            if (!res.ok) throw new Error(`Failed to fetch image: ${res.statusText}`);
+            const blob = await res.arrayBuffer();
+            const imageData = [...new Uint8Array(blob)];  // Convert to array of integers (0-255)
+  
+            // Factual default prompt for consistency
+            const defaultAnalysis = "Provide a factual, detailed, and literal description of only the visible elements in the image. Include key objects, colors, layout, scene composition, and any visible text. Do not add assumptions, creative interpretations, or external context. Be precise and consistent.";
+  
+            // Combine user prompt with default
+            const analysisPrompt = prompt ? `${prompt}. ${defaultAnalysis}` : defaultAnalysis;
+  
+            // 👁️ Use Llava 1.5-7B model (heavier, more accurate multimodal)
+            const result = await env.AI.run(
+                "@cf/llava-hf/llava-1.5-7b-hf",
+                { 
+                    prompt: analysisPrompt,
+                    image: imageData,  // Pass as Uint8Array (model expects data, not URL)
+                    max_tokens: 512,
+                    temperature: 0     // For consistent, non-random outputs
+                }
+            );
+  
+            return json({ 
+                response: result.description,  // Llava outputs 'description' field
+                usage: result.usage 
+            });
+        } catch (err) {
+            return json({ error: "Failed to analyze image", details: err.message }, 500);
+        }
+    },
+  };
+  
+  // 📦 Function to return JSON responses
+  function json(data, status = 200) {
+    return new Response(JSON.stringify(data), {
+        status,
+        headers: { "Content-Type": "application/json" },
+    });
+  }

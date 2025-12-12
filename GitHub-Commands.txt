@@ -1,0 +1,20 @@
+inside your pc in vs code
+
+
+remember to login to your github first and if you hit error , install git
+
+terminal commads :
+
+1-  git clone https://github.com/behtaramozeshe/amozeshi ----> place with your github repo address
+
+2- cd amozeshi
+
+3- copy paste the source 
+
+4- npm i
+
+5- git add .
+
+6- git commit -m "tozihat"
+
+7- git push origin main
